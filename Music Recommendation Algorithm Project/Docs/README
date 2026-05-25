@@ -1,0 +1,186 @@
+# Music Recommendation System — Project README
+
+## Overview
+
+This project builds a **Music Recommendation Algorithm** using kmeans algorithm. Songs are grouped into clusters based on the themes present in their lyrics, and recommendations are made by surfacing songs that belong to the same lyric-theme cluster as a user's selected song.
+
+The dataset contains **28,362 songs** spanning 7 genres (pop, country, blues, rock, jazz, reggae, hip hop) with lyric-derived feature scores across 8 thematic topics.
+
+---
+
+## Project Structure
+
+```
+MUSIC RECOMMENDATION/
+│
+├── Data/
+│   ├── train.csv                  # Full song dataset (28,362 songs, 24 features)
+│   ├── recommend - recommend.csv  # Candidate songs for recommendation (10 songs)
+│   └── train_clustered.csv        # Output: train.csv with cluster labels attached
+│
+└── Docs/
+    ├── Data_Wrangling.ipynb       # Preprocessing and PCA feature engineering
+    ├── Explore.ipynb              # Exploratory data analysis
+    ├── Model.ipynb                # K-Means clustering model
+    └── pca_features.csv           # Output of PCA: 13 principal components
+```
+
+---
+
+## Notebooks Summary
+
+### Data_Wrangling.ipynb
+Handles preprocessing of the raw dataset and engineers the PCA features used as input to the clustering model. Outputs `pca_features.csv` with 13 principal components that capture the majority of variance in the lyric feature columns.
+
+### Explore.ipynb
+Exploratory data analysis examining the distribution of genres, topics, and lyric theme scores across the dataset. Key findings from this notebook directly informed the choice of K in the model.
+
+### Model.ipynb
+Builds and evaluates the K-Means clustering model. Assigns each song a cluster label and saves the labelled dataset for use in the recommendation step.
+
+---
+
+## Exploratory Data Analysis — Key Findings
+
+### Genre Distribution
+The dataset is moderately imbalanced. Pop is the most represented genre with 7,038 songs, while hip hop is the least represented with only 904 songs.
+
+| Genre   | Song Count |
+|---------|------------|
+| Pop     | 7,038      |
+| Country | 5,444      |
+| Blues   | 4,603      |
+| Rock    | 4,032      |
+| Jazz    | 3,844      |
+| Reggae  | 2,497      |
+| Hip Hop | 904        |
+
+### Topic Distribution
+Each song is tagged with one of 8 lyric topics. The 4 most dominant topics account for the vast majority of the dataset, while the remaining 4 are significantly underrepresented:
+
+| Topic      | Song Count | Share  |
+|------------|------------|--------|
+| Sadness    | 6,094      | 21.5%  |
+| Violence   | 5,707      | 20.1%  |
+| World/Life | 5,419      | 19.1%  |
+| Obscene    | 4,881      | 17.2%  |
+| Music      | 2,303      | 8.1%   |
+| Night/Time | 1,823      | 6.4%   |
+| Romantic   | 1,523      | 5.4%   |
+| Feelings   | 612        | 2.2%   |
+
+### Topic-Genre Alignment
+Cross-referencing topic and genre reveals a clear pattern — each genre has one dominant lyric theme:
+
+| Genre   | Dominant Topic |
+|---------|----------------|
+| Blues   | Violence       |
+| Country | Sadness        |
+| Hip Hop | Obscene        |
+| Jazz    | World/Life     |
+| Pop     | Sadness        |
+| Reggae  | Obscene        |
+| Rock    | Violence       |
+
+This alignment between lyric topic and genre is the foundation for the clustering approach — grouping songs by lyric content is expected to loosely reflect genre groupings.
+
+### Sadness in Pop — Notable Finding
+Pop was flagged as having unexpectedly high sadness scores. Outlier analysis confirmed this is not an error — pop encompasses heartbreak and emotional songs alongside upbeat tracks. The boxplot analysis showed a wide sadness distribution within pop, confirming the genre's thematic range is broader than assumed.
+
+---
+
+## Modelling — K-Means Clustering
+
+### Why K-Means
+K-Means is suited to this task because the goal is to partition songs into distinct groups based on numeric lyric-feature similarity. Songs within the same cluster share similar lyric profiles, making them natural candidates for recommendation.
+
+### Feature Input — PCA Components
+Rather than clustering on the raw 15 lyric feature columns directly, PCA was applied first to reduce dimensionality to **13 principal components**. This removes multicollinearity between features (e.g. sadness and feelings tend to co-occur) and reduces noise, giving K-Means cleaner input to work with.
+
+### Choosing K = 4
+
+**Elbow Method:** The elbow plot of WSS against K values 1–9 showed a gradual, continuous decline with no sharp bend — indicating the song features do not form tightly separated natural clusters. This is consistent with the overlapping nature of lyric themes across genres.
+
+**EDA-Driven Decision:** Knowledge from the EDA was used to justify K=4. The 4 dominant lyric topics (sadness, violence, world/life, obscene) represent 78% of all songs in the dataset and each has a clear genre alignment. Setting K=4 creates one cluster per dominant theme, which is both interpretable and grounded in the data's actual structure.
+
+### Model Evaluation — Silhouette Score
+
+**Silhouette Score: 0.2560**
+
+A score of 0.256 indicates **meaningful but overlapping clusters**. This is expected given the nature of the data — lyric themes are not mutually exclusive, and a blues song and a country song can have similar sadness scores. The clusters are useful for recommendation without being perfectly separable.
+
+---
+
+## Cluster Interpretations
+
+### Cluster 0 — Violence & Energy
+**11,968 songs | Avg. song length: 68 words | Avg. release year: 1989**
+
+The largest cluster, dominated by the violence theme (47.7% of songs). This cluster also absorbs songs tagged with music, night/time, romantic, and feelings topics — the 4 lower-frequency themes that do not have enough songs to form their own clusters at K=4. Strongly represented by pop and blues.
+
+| Theme      | Avg. Score |
+|------------|------------|
+| Violence   | 0.2218     |
+| Sadness    | 0.0486     |
+| World/Life | 0.0488     |
+| Obscene    | 0.0240     |
+
+**Recommendation use:** Best for users who engage with energetic, intense, or blues/rock-adjacent songs.
+
+---
+
+### Cluster 1 — World/Life & Reflection
+**5,419 songs | Avg. song length: 63 words | Avg. release year: 1989**
+
+A pure cluster — 100% of songs carry the world/life topic. These are reflective, philosophical, or socially conscious songs. Jazz is the genre most closely aligned with this theme, followed by pop and country.
+
+| Theme      | Avg. Score |
+|------------|------------|
+| World/Life | 0.4278     |
+| Sadness    | 0.0603     |
+| Violence   | 0.0417     |
+| Obscene    | 0.0214     |
+
+**Recommendation use:** Best for users who engage with thoughtful, narrative-driven, or jazz-influenced songs.
+
+---
+
+### Cluster 2 — Sadness & Emotion
+**6,094 songs | Avg. song length: 60 words | Avg. release year: 1988**
+
+A pure cluster — 100% of songs carry the sadness topic. The shortest average lyric length of all clusters, suggesting emotional songs tend to be more concise. Strongly represented by pop and country, consistent with the EDA finding that both genres have sadness as their dominant topic.
+
+| Theme      | Avg. Score |
+|------------|------------|
+| Sadness    | 0.4329     |
+| World/Life | 0.0548     |
+| Violence   | 0.0383     |
+| Obscene    | 0.0176     |
+
+**Recommendation use:** Best for users who engage with emotional, heartbreak, or ballad-style songs.
+
+---
+
+### Cluster 3 — Obscene & Explicit
+**4,881 songs | Avg. song length: 111 words | Avg. release year: 1998**
+
+A pure cluster — 100% of songs carry the obscene topic. The most distinctive cluster by two metrics: it has the **longest average lyric length by a wide margin** (111 words vs. 60–68 for others) and the **most recent average release year** (1998 vs. 1988–1989). The long lyric length reflects the nature of hip hop and reggae, where rapid or dense lyricism is a stylistic feature.
+
+| Theme      | Avg. Score |
+|------------|------------|
+| Obscene    | 0.4601     |
+| Violence   | 0.0499     |
+| World/Life | 0.0401     |
+| Sadness    | 0.0252     |
+
+---
+
+## How the Recommendation System Works
+
+1. A user selects a song from the dataset
+2. The model looks up which cluster that song belongs to in `train_clustered.csv`
+3. All other songs in the same cluster are retrieved as candidates
+4. Candidates can be further ranked by cosine similarity on the original lyric feature scores for more precise recommendations
+5. The top N songs are returned as recommendations
+
+This approach ensures recommendations share the same dominant lyric theme as the seed song, making them content-relevant regardless of genre.
